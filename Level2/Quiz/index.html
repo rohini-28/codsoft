@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Online Quiz Maker</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #f4f6f8;
+  margin: 0;
+}
+
+.hidden { display: none; }
+
+.container {
+  max-width: 800px;
+  margin: auto;
+  padding: 20px;
+}
+
+.card {
+  background: #fff;
+  padding: 20px;
+  border-radius: 8px;
+  box-shadow: 0 0 10px rgba(0,0,0,0.1);
+}
+
+button {
+  padding: 10px 18px;
+  margin-top: 10px;
+  border: none;
+  background: #2563eb;
+  color: #fff;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+button:hover { background: #1e40af; }
+
+.option {
+  border: 2px solid #d1d5db;
+  padding: 12px;
+  border-radius: 6px;
+  margin: 10px 0;
+  cursor: pointer;
+  display: flex;
+  gap: 10px;
+}
+
+.option:hover { background: #eef2ff; }
+.selected { border-color: #2563eb; background: #eef2ff; }
+
+.option span {
+  font-weight: bold;
+  width: 25px;
+}
+
+h2 { margin-top: 0; }
+
+input, textarea {
+  width: 100%;
+  padding: 8px;
+  margin: 6px 0;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<!-- LOGIN -->
+<div id="login" class="card">
+  <h2>Login</h2>
+  <input id="username" placeholder="Enter username">
+  <button onclick="login()">Login</button>
+</div>
+
+<!-- HOME -->
+<div id="home" class="card hidden">
+  <h2>Welcome, <span id="user"></span></h2>
+  <button onclick="show('list')">Take Quiz</button>
+  <button onclick="show('create')">Create Quiz</button>
+  <button onclick="logout()">Logout</button>
+</div>
+
+<!-- QUIZ LIST -->
+<div id="list" class="card hidden">
+  <h2>Available Quizzes</h2>
+  <div id="quizList"></div>
+  <button onclick="show('home')">Back</button>
+</div>
+
+<!-- QUIZ -->
+<div id="quiz" class="card hidden">
+  <h3 id="qText"></h3>
+  <div id="options"></div>
+  <button onclick="nextQuestion()">Next</button>
+</div>
+
+<!-- RESULT -->
+<div id="result" class="card hidden">
+  <h2>Quiz Result</h2>
+  <p id="score"></p>
+  <div id="answers"></div>
+  <button onclick="show('home')">Home</button>
+</div>
+
+<!-- CREATE QUIZ -->
+<div id="create" class="card hidden">
+  <h2>Create Quiz</h2>
+  <input id="newTitle" placeholder="Quiz Title">
+  <textarea id="newQuestion" placeholder="Question"></textarea>
+  <input id="optA" placeholder="Option A">
+  <input id="optB" placeholder="Option B">
+  <input id="optC" placeholder="Option C">
+  <input id="optD" placeholder="Option D">
+  <input id="correct" placeholder="Correct Option (A/B/C/D)">
+  <button onclick="addQuestion()">Add Question</button>
+  <button onclick="saveQuiz()">Save Quiz</button>
+  <button onclick="show('home')">Back</button>
+</div>
+
+</div>
+
+<script>
+let currentUser = "";
+let currentQuiz = null;
+let qIndex = 0;
+let score = 0;
+let selected = "";
+let tempQuestions = [];
+
+let quizzes = [
+{
+  title: "Computer Science MCQ Test",
+  questions: [
+    {
+      q: "What is the full form of CSS?",
+      options: ["Cascading Style Sheets","Creative Style System","Computer Style Sheet","Color Style Sheet"],
+      correct: "A"
+    },
+    {
+      q: "Which language runs in browser?",
+      options: ["C","Java","Python","JavaScript"],
+      correct: "D"
+    },
+    {
+      q: "HTML is used for?",
+      options: ["Styling","Logic","Structure","Database"],
+      correct: "C"
+    },
+    {
+      q: "Which is NOT a programming language?",
+      options: ["Java","HTML","Python","C++"],
+      correct: "B"
+    },
+    {
+      q: "Which symbol is used for comments in JS?",
+      options: ["<!-- -->","//","**","##"],
+      correct: "B"
+    },
+    {
+      q: "Which company developed Java?",
+      options: ["Google","Microsoft","Sun Microsystems","IBM"],
+      correct: "C"
+    },
+    {
+      q: "Which data structure uses FIFO?",
+      options: ["Stack","Queue","Tree","Graph"],
+      correct: "B"
+    },
+    {
+      q: "CSS property to change text color?",
+      options: ["font","background","color","style"],
+      correct: "C"
+    },
+    {
+      q: "Which tag is used for JS?",
+      options: ["<javascript>","<script>","<js>","<code>"],
+      correct: "B"
+    },
+    {
+      q: "Which operator checks value & type?",
+      options: ["==","=","===","!="],
+      correct: "C"
+    }
+  ]
+}
+];
+
+function show(id){
+  document.querySelectorAll(".card").forEach(d => d.classList.add("hidden"));
+  document.getElementById(id).classList.remove("hidden");
+}
+
+function login(){
+  let u = document.getElementById("username").value.trim();
+  if(!u) return alert("Enter username");
+  currentUser = u;
+  document.getElementById("user").innerText = u;
+  show("home");
+}
+
+function logout(){
+  currentUser = "";
+  show("login");
+}
+
+function loadList(){
+  let div = document.getElementById("quizList");
+  div.innerHTML = "";
+  quizzes.forEach((q,i)=>{
+    let b = document.createElement("button");
+    b.innerText = q.title;
+    b.onclick = ()=>startQuiz(i);
+    div.appendChild(b);
+  });
+}
+
+function startQuiz(i){
+  currentQuiz = quizzes[i];
+  qIndex = 0;
+  score = 0;
+  show("quiz");
+  loadQuestion();
+}
+
+function loadQuestion(){
+  selected = "";
+  let q = currentQuiz.questions[qIndex];
+  document.getElementById("qText").innerText = `Q${qIndex+1}. ${q.q}`;
+  let optDiv = document.getElementById("options");
+  optDiv.innerHTML = "";
+  ["A","B","C","D"].forEach((l,idx)=>{
+    let d = document.createElement("div");
+    d.className = "option";
+    d.innerHTML = `<span>${l}</span>${q.options[idx]}`;
+    d.onclick = ()=>{
+      document.querySelectorAll(".option").forEach(o=>o.classList.remove("selected"));
+      d.classList.add("selected");
+      selected = l;
+    };
+    optDiv.appendChild(d);
+  });
+}
+
+function nextQuestion(){
+  if(!selected) return alert("Select an option");
+  if(selected === currentQuiz.questions[qIndex].correct) score++;
+  qIndex++;
+  if(qIndex < currentQuiz.questions.length){
+    loadQuestion();
+  } else {
+    showResult();
+  }
+}
+
+function showResult(){
+  show("result");
+  document.getElementById("score").innerText =
+    `Score: ${score} / ${currentQuiz.questions.length}`;
+  let ans = document.getElementById("answers");
+  ans.innerHTML = "";
+  currentQuiz.questions.forEach((q,i)=>{
+    ans.innerHTML += `<p><b>Q${i+1}:</b> Correct Answer: ${q.correct}</p>`;
+  });
+}
+
+function addQuestion(){
+  let q = document.getElementById("newQuestion").value;
+  let o = [
+    optA.value, optB.value, optC.value, optD.value
+  ];
+  let c = correct.value.toUpperCase();
+  if(!q || o.includes("") || !["A","B","C","D"].includes(c)){
+    alert("Fill all fields correctly");
+    return;
+  }
+  tempQuestions.push({q, options:o, correct:c});
+  alert("Question added");
+}
+
+function saveQuiz(){
+  let t = newTitle.value;
+  if(!t || tempQuestions.length === 0){
+    alert("Add title & questions");
+    return;
+  }
+  quizzes.push({title:t, questions: tempQuestions});
+  tempQuestions = [];
+  alert("Quiz saved");
+  show("home");
+}
+
+document.getElementById("home").addEventListener("click",loadList);
+</script>
+
+</body>
+</html>
